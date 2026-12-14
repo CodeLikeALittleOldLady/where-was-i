@@ -26,6 +26,7 @@ h1{font:400 30px/1.05 "Young Serif",Georgia,serif;margin:0}
 .tabs{display:flex;gap:4px;margin-top:14px}
 .tabs button{background:none;border:0;color:#e8d9ee;padding:10px 14px;min-height:44px;border-radius:10px 10px 0 0;font-weight:700;font-size:15px}
 .tabs button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.tabs b[hidden]{display:none}
 .tabs b{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:var(--mari);color:#2a1d00;font-size:13px;text-align:center}
 .crumbs{display:flex;align-items:center;gap:2px;overflow-x:auto;white-space:nowrap;padding:12px 0 2px;font-size:15px}
 .crumbs button{flex:none;background:none;border:0;color:#e8d9ee;padding:8px 6px;min-height:40px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
@@ -52,6 +53,10 @@ main{padding:22px 0 150px}
 .lbl{margin:0;font-size:14px;color:var(--mut);font-weight:700}
 .cur h2{font:400 clamp(26px,6vw,36px)/1.08 "Young Serif",Georgia,serif;margin:4px 0 8px;text-wrap:balance}
 .hint{margin:0 0 14px;color:var(--mut)}
+.notes{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.notes h4{margin:0 0 4px;font-size:13px;color:var(--mut);font-weight:700}
+.note{padding:8px 0}.note.q{border-left:3px solid var(--mari);border-radius:0;padding-left:10px}.note p{margin:0}.nby{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.nrm{background:none;border:0;color:var(--mut);font-size:13px;min-height:32px;padding:0 4px}.nadd{display:flex;gap:8px;margin-top:8px}.nadd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}.nadd button{border-radius:10px;border:0;padding:0 14px;font-weight:700;min-height:44px}
+.nopen{background:none;border:0;color:var(--pl);font-weight:700;padding:10px 0 0;min-height:44px}
 .acts,.eb{display:flex;gap:8px;flex-wrap:wrap}
 .acts button,.eb button,.tri{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:15px}
 .pri{background:var(--pl)!important;color:var(--bg)!important;border-color:transparent!important}
@@ -131,11 +136,13 @@ main{padding:22px 0 150px}
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let db=null,dict=null,tasks=new Map(),focus=null,view='now',editing=null,showDone=false,addKind='ripple',loaded=false,delArm=null,listening=false,base='',undoFn=null,tt=null;
+let nArm=null,noteOpen=false,db=null,dict=null,tasks=new Map(),focus=null,view='now',editing=null,showDone=false,addKind='ripple',loaded=false,delArm=null,listening=false,base='',undoFn=null,tt=null;
 
 const col=()=>db.collection('tasks');
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const T=id=>id?tasks.get(id):undefined;
+const ME='Me'; // your name as it appears on notes you add
+const openQ=k=>{let o=null;for(const x of (k&&k.notes)||[]){if(x.q&&x.by!==ME)o=x;else if(o&&x.by===ME)o=null}return o};
 const V=(id,t)=>{const L=t.linkTo&&tasks.get(t.linkTo);return L?{id,...t,status:L.status,linked:L}:{id,...t}};
 const kids=pid=>[...tasks.entries()].filter(([,t])=>(t.parent||null)===pid).map(([id,t])=>V(id,t)).sort((a,b)=>(a.order||0)-(b.order||0));
 const cur=()=>focus&&T(focus)?focus:null;
@@ -148,7 +155,7 @@ const nbL=s=>{const p=String(s).split('-').map(Number);if(p.length!==3||p.some(i
 async function put(id,data){tasks.set(id,data);render();if(db){try{await col().doc(id).set(data)}catch(e){fail(e)}}}
 async function patch(id,p){const t=T(id);if(!t)return;tasks.set(id,{...t,...p});render();if(db){try{await col().doc(id).update(p)}catch(e){fail(e)}}}
 async function del(id){const ids=[];const walk=i=>{ids.push(i);kids(i).forEach(k=>walk(k.id))};walk(id);ids.forEach(i=>tasks.delete(i));render();if(db){for(const i of ids){try{await col().doc(i).delete()}catch(e){fail(e)}}}}
-async function go(id){focus=id||null;editing=null;delArm=null;view='now';render();window.scrollTo(0,0);if(db){try{await db.doc('state/focus').set({id:focus,at:Date.now()})}catch(e){}}}
+async function go(id){focus=id||null;editing=null;delArm=null;nArm=null;noteOpen=false;view='now';render();window.scrollTo(0,0);if(db){try{await db.doc('state/focus').set({id:focus,at:Date.now()})}catch(e){}}}
 const finish=(id,v)=>patch(id,{status:v?'done':'todo',doneAt:v?Date.now():null});
 
 function openInside(id){const r={b:[],rip:[],lnk:[]};const w=i=>kids(i).forEach(k=>{if(k.status==='done')return;if(k.linkTo){r.lnk.push(k);return}if(k.kind==='ripple'){r.rip.push(k);return}r.b.push(k.id);w(k.id)});w(id);return r}
@@ -169,6 +176,7 @@ function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo;$('#toast').hidd
 function row(k,o={}){
   const ch=kids(k.id).filter(c=>c.status!=='done'),bl=ch.filter(c=>c.kind==='blocker').length,d=k.status==='done',meta=[];
   if(o.ctx){const p=T(k.parent);let r=p;while(o.ctx==='path'&&r&&r.parent&&T(r.parent))r=T(r.parent);meta.push(p?'in '+p.title+(r&&r!==p?' · '+r.title:''):'project')}
+  {const q=openQ(k),n=(k.notes||[]).length;if(o.q&&q)meta.push((q.by||'')+' asks: “'+q.text+'”');else if(q&&!d)meta.push('question from '+q.by);if(n&&!o.q)meta.push('💬 '+n)}
   if(k.linked){const lp=T(k.linked.parent);meta.push('linked to '+k.linked.title+(lp?' in '+lp.title:''))}
   if(ch.length)meta.push(ch.length+' inside'+(bl?' · '+bl+' blocking':''));{const who=new Set();const w=i=>kids(i).forEach(c=>{if(c.status!=='done'){if(c.needs)who.add(c.needs);w(c.id)}});w(k.id);if(who.size)meta.push('needs '+[...who].join(', ')+' inside')}
   if(k.needs&&k.status!=='done')meta.push('needs '+k.needs);if(k.notBefore&&k.status!=='done'&&nbL(k.notBefore))meta.push(nbL(k.notBefore));if(k.due&&k.status!=='done')meta.push(dueL(k.due));if(k.size)meta.push(k.size);if(k.area&&!o.noArea)meta.push(k.area);
@@ -192,13 +200,17 @@ function editor(k){const n=kids(k.id).length;return `<li class="edit" data-id="$
 
 const sec=(h,sub,items,o)=>items.length?`<section class="grp"><h3>${h}<small>${sub}</small></h3><ul class="list">${items.map(k=>row(k,o)).join('')}</ul></section>`:'';
 
+function notesBox(t){const n=t.notes||[],q=openQ(t);if(!n.length&&!noteOpen)return '<button class="nopen" data-act="nopen">+ Add a note</button>';
+  return `<div class="notes"><h4>Notes</h4>${n.map((x,i)=>`<div class="note${x===q?' q':''}"><p class="nby"><span>${esc(x.by||'')}${x.q?' asked':''} · ${esc(x.at?dayL(x.at):'')}</span><button class="nrm" data-act="nrm" data-i="${i}">${nArm===i?'Tap again to remove':'Remove'}</button></p><p>${esc(x.text)}</p></div>`).join('')}<form class="nadd"><input id="ntext" placeholder="${q?'Answer '+esc(q.by):'Add a note'}" aria-label="${q?'Answer':'Add a note'}" autocomplete="off"><button class="pri" type="submit">${q?'Answer':'Add'}</button></form></div>`}
+function addNote(){const c=cur(),i=$('#ntext');if(!c||!i)return;const text=i.value.trim();if(!text)return;const n=[...(T(c).notes||[]),{by:ME,text,at:Date.now()}];noteOpen=false;patch(c,{notes:n})}
+
 function rNow(){
   const c=cur();let h='';
   const ch=kids(c),open=ch.filter(k=>k.status!=='done'),done=ch.filter(k=>k.status==='done');
   if(c){const t=T(c),ob=open.filter(k=>k.kind==='blocker');
     h+=`<section class="cur"><p class="lbl">${t.parent?(t.kind==='blocker'?'Blocker':'Ripple'):'Project'}${t.status==='done'?' · finished':''}</p><h2>${esc(t.title)}</h2>
 <p class="hint">${t.status==='done'?'Finished. Anything still listed below can wait.':ob.length?`${ob.length} blocker${ob.length>1?'s':''} to clear before this is done.`:'Nothing blocking. You can finish this.'}</p>
-<div class="acts"><button class="pri back" data-act="fup">← Back to ${esc(t.parent&&T(t.parent)?T(t.parent).title:'All projects')}</button><button data-act="fed">Edit</button><button class="mark" data-act="fdone">${t.status==='done'?'Reopen':'Mark this done ✓'}</button></div></section>`;
+<div class="acts"><button class="pri back" data-act="fup">← Back to ${esc(t.parent&&T(t.parent)?T(t.parent).title:'All projects')}</button><button data-act="fed">Edit</button><button class="mark" data-act="fdone">${t.status==='done'?'Reopen':'Mark this done ✓'}</button></div>${notesBox(t)}</section>`;
     if(editing===c)h+=`<ul class="list">${editor({id:c,...t})}</ul><br>`;
     h+=sec('Blockers','must happen first',open.filter(k=>k.kind==='blocker'),{move:1,tree:1});
     h+=sec('Ripples','came up along the way, can wait',open.filter(k=>k.kind==='ripple'),{move:1,tree:1});
@@ -207,12 +219,12 @@ function rNow(){
     h+=sec('Projects','in daily pick order',rankProjects(open),{move:1,tree:1});
     if(!open.length)h+='<p class="empty">No open projects. Type one below to start.</p>';
   }
-  if(done.length)h+=`<button class="more" data-act="sd">${showDone?'Hide':'Show'} finished (${done.length})</button>`+(showDone?`<ul class="list">${done.map(k=>row(k)).join('')}</ul>`:'');
+  if(c&&done.length)h+=`<button class="more" data-act="sd">${showDone?'Hide':'Show'} finished (${done.length})</button>`+(showDone?`<ul class="list">${done.map(k=>row(k)).join('')}</ul>`:'');
   return h}
 
-function rInbox(items){
-  if(!items.length)return '<p class="empty">Inbox is empty. Everything you captured has been sorted.</p>';
-  return `<p class="empty">New items you captured mid-task. Set blocker or ripple, a size and an area with ⋯, or tap Sorted if they look right.</p>`+sec('To sort','newest first',items,{ctx:1,tri:1})}
+function rInbox(items,qs){
+  if(!items.length&&!qs.length)return '<p class="empty">Inbox is empty. Everything you captured has been sorted.</p>';
+  return sec('Questions for you','open one to answer',qs,{ctx:1,q:1})+(items.length?`<p class="empty">New items you captured mid-task. Set blocker or ripple, a size and an area with ⋯, or tap Sorted if they look right.</p>`+sec('To sort','newest first',items,{ctx:1,tri:1}):'')}
 
 function rLater(items){
   if(!items.length)return '<p class="empty">No ripples waiting. Nice.</p>';
@@ -230,7 +242,8 @@ function render(){
   const inbox=all.filter(k=>!k.triaged&&k.status!=='done').sort((a,b)=>(b.created||0)-(a.created||0));
   const later=all.filter(k=>k.kind==='ripple'&&k.status!=='done').sort((a,b)=>(a.order||0)-(b.order||0));
   const fin=view==='done'?all.filter(k=>k.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)):[];
-  const ni=$('#ni'),nl=$('#nl');ni.hidden=!inbox.length;ni.textContent=inbox.length;nl.hidden=!later.length;nl.textContent=later.length;
+  const qs=all.filter(k=>k.status!=='done'&&openQ(k)).sort((a,b)=>(openQ(a).at||0)-(openQ(b).at||0));const nin=inbox.length+qs.filter(k=>k.triaged||k.status==='done').length;
+  const ni=$('#ni'),nl=$('#nl');ni.hidden=!nin;ni.textContent=nin;nl.hidden=!later.length;nl.textContent=later.length;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
   const c=cur(),p=path(c);
   $('#crumbs').innerHTML=`<nav class="crumbs" aria-label="Where you are"><button data-go=""${p.length?'':' aria-current="true"'}>All projects</button>${p.map((x,i)=>`<span aria-hidden="true">›</span><button data-go="${esc(x.id)}"${i===p.length-1?' aria-current="true"':''}>${esc(x.title)}</button>`).join('')}</nav>`;
@@ -239,7 +252,7 @@ function render(){
   const kt=$('#kt');kt.hidden=!c;kt.textContent=addKind==='blocker'?'Blocker':'Ripple';kt.classList.toggle('b',addKind==='blocker');
   if(db&&!loaded&&!tasks.size){$('#main').innerHTML='<p class="empty">Loading your tasks…</p>';return}
   const isD=view==='describe';$('#main').hidden=isD;$('#desc').hidden=!isD;document.querySelector('.cap').hidden=isD||view==='done';if(isD){renderDesc();return}
-  $('#main').innerHTML=view==='inbox'?rInbox(inbox):view==='later'?rLater(later):view==='done'?rDone(fin):rNow()}
+  $('#main').innerHTML=view==='inbox'?rInbox(inbox,qs):view==='later'?rLater(later):view==='done'?rDone(fin):rNow()}
 
 function add(){
   const inp=$('#cap'),title=inp.value.trim();if(!title)return;
@@ -249,6 +262,7 @@ function add(){
   toast('Saved in '+(p?T(p).title:'All projects'),()=>del(id))}
 
 $('#capf').addEventListener('submit',e=>{e.preventDefault();add()});
+document.addEventListener('submit',e=>{if(e.target.closest('.nadd')){e.preventDefault();addNote()}});
 $('#kt').addEventListener('click',()=>{addKind=addKind==='ripple'?'blocker':'ripple';render();$('#cap').focus()});
 $('#tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
 
@@ -278,6 +292,8 @@ document.addEventListener('click',e=>{
   else if(act==='askone'&&ask){const a=ask;ask=null;$('#ask').hidden=true;finishSet([a.id],T(a.id).title,'')}
   else if(act==='askno'){ask=null;$('#ask').hidden=true}
   else if(act==='sd'){showDone=!showDone;render()}
+  else if(act==='nopen'){noteOpen=true;render();const i=$('#ntext');if(i)i.focus()}
+  else if(act==='nrm'&&c){const i=+a.dataset.i;if(nArm===i){nArm=null;const n=[...(T(c).notes||[])];n.splice(i,1);patch(c,{notes:n})}else{nArm=i;render()}}
   else if(act==='fdone'&&c){const t=T(c);if(t.status==='done'){finish(c,false)}else askFinish(c)}
   else if(act==='fup'&&c){go(T(c).parent||null)}
   else if(act==='fed'&&c){editing=editing===c?null:c;delArm=null;render()}

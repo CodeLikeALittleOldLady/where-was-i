@@ -21,6 +21,7 @@ One record per task. A project is simply a task with no parent, so the whole tre
 | `linkTo` | task id, or absent | A linked copy: shows the original's status. Check off the original, never the copy |
 | `order` | number | Order among siblings. Steps are done in this order |
 | `created`, `doneAt` | epoch ms | |
+| `notes` | list of `{by, text, at, q?}`, or absent | A short thread on the item. `q: true` marks a question from someone else; it stays open, and shows in Inbox, until the owner adds a later note |
 
 ## Settings
 

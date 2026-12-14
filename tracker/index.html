@@ -276,7 +276,7 @@ document.addEventListener('click',e=>{
 
 
 /* Describe tab: type a messy paragraph, Claude proposes new tasks, you preview and save. Add only. */
-let sampleFn=null,dTarget=null,dTurns=[],dLog=[],dProp=null,dBusy=false,dRules=null,dNote='';
+let dSaving=false,sampleFn=null,dTarget=null,dTurns=[],dLog=[],dProp=null,dBusy=false,dRules=null,dNote='';
 const RULES_FALLBACK="Projects are trees. Every task is either small (S) or broken into smaller tasks. A blocker must happen before its parent is done. A ripple came up along the way and can wait; anything that does not block the parent is a ripple. If a step clearly belongs to two projects, keep it where it is done and add a linked copy (linkTo) in the other. Ask about dates: due (must happen by) and notBefore (cannot start until). Note who a task needs (needs) when it depends on someone else. Inherit the area from the parent when it has one.";
 async function loadRules(){if(dRules!==null)return dRules;dRules=RULES_FALLBACK;if(db){try{const s=await db.doc('config/rules').get();if(s.exists&&s.data().text)dRules=String(s.data().text)}catch(e){}}return dRules}
 function treeOf(id,depth){return kids(id).filter(k=>k.status!=='done').map(k=>{const o={id:k.id,title:k.title,kind:k.kind};if(k.size)o.size=k.size;if(k.due)o.due=k.due;if(k.notBefore)o.notBefore=k.notBefore;if(k.needs)o.needs=k.needs;if(k.linkTo)o.linkedTo=(T(k.linkTo)||{}).title;if(depth>0&&!k.linkTo){const c=treeOf(k.id,depth-1);if(c.length)o.inside=c}return o})}
@@ -317,17 +317,17 @@ function propTree(){const it=dProp.items,isRef=p=>it.some(x=>x.ref===p);const gr
  const lab=x=>{const m=[x.kind==='project'?'new project':x.kind];if(x.size)m.push(x.size);if(x.due)m.push('due '+x.due);if(x.notBefore)m.push('starts '+x.notBefore);if(x.needs)m.push('needs '+x.needs);if(x.linkTo)m.push('linked to '+((T(x.linkTo)||it.find(y=>y.ref===x.linkTo)||{}).title||''));return m.join(' · ')};
  const node=x=>`<li><span class="pn">${esc(x.title)}</span><span class="pm">${esc(lab(x))}</span>${it.some(y=>y.parent===x.ref)?`<ul>${it.filter(y=>y.parent===x.ref).map(node).join('')}</ul>`:''}</li>`;
  return [...groups.entries()].map(([p,xs])=>`<p class="pin">${p===''?'New projects':'Inside '+esc((T(p)||{}).title||'')}</p><ul class="ptree">${xs.map(node).join('')}</ul>`).join('')}
-async function dSave(){if(!dProp||!dProp.items.length)return;const map=new Map(),made=[],now=Date.now();
+async function dSave(){if(dSaving||!dProp||!dProp.items.length)return;dSaving=true;renderDesc();try{const map=new Map(),made=[],now=Date.now();
  dProp.items.forEach((x,i)=>map.set(x.ref,newId()));
  for(const [i,x] of dProp.items.entries()){const id=map.get(x.ref),parent=x.parent===null?null:(map.get(x.parent)||x.parent);const par=parent&&!map.has(x.parent)?T(parent):null;
   const doc={title:x.title,parent,kind:x.kind,status:'todo',triaged:true,area:x.area||(par&&par.area)||'',size:x.size,due:x.due,notBefore:x.notBefore,needs:x.needs,order:now+i,created:now+i};
   const lt=x.linkTo?(map.get(x.linkTo)||x.linkTo):'';if(lt)doc.linkTo=lt;made.push(id);await put(id,doc)}
  const tops=dProp.items.filter(x=>x.parent===null||!map.has(x.parent));tops.forEach(x=>{if(x.parent)openSet.add(x.parent);openSet.add(map.get(x.ref))});saveOpen();
- const n=made.length,tgt=dTarget;dProp=null;dTurns=[];dLog=[];view='now';toast('Added '+n+' item'+(n>1?'s':''),()=>made.forEach(i=>del(i)));go(tgt)}
+ const n=made.length,tgt=dTarget;dProp=null;dTurns=[];dLog=[];view='now';toast('Added '+n+' item'+(n>1?'s':''),()=>made.forEach(i=>del(i)));go(tgt)}finally{dSaving=false}}
 function renderDesc(){const t=dTarget&&T(dTarget);
  $('#dchip').innerHTML=`<span>Adding inside</span><button class="${t?'on':''}" data-act="dtgt" data-v="here" ${cur()||t?'':'disabled'}>${esc(t?t.title:(cur()?T(cur()).title:'current task'))}</button><button class="${t?'':'on'}" data-act="dtgt" data-v="all">All projects</button>`;
  $('#dconvo').innerHTML=dLog.map(m=>`<div class="dm ${m.who}">${esc(m.text)}</div>`).join('')+(dBusy?'<div class="dm claude busy">Reading your tracker…</div>':'')+(dNote?`<p class="dnote">${esc(dNote)}</p>`:'');
- $('#dprev').innerHTML=dProp?`<section class="dpv"><h3>Preview <small>nothing is saved yet</small></h3>${propTree()}<div class="eb"><button class="pri" data-act="dsave">Save</button><button data-act="dchange">Change something</button><button data-act="dcancel">Cancel</button></div></section>`:'';
+ $('#dprev').innerHTML=dProp?`<section class="dpv"><h3>Preview <small>nothing is saved yet</small></h3>${propTree()}<div class="eb"><button class="pri" data-act="dsave" ${dSaving?'disabled':''}>${dSaving?'Saving…':'Save'}</button><button data-act="dchange">Change something</button><button data-act="dcancel">Cancel</button></div></section>`:'';
  $('#dsend').disabled=dBusy;$('#dtext').placeholder=dProp?'What should change? Or answer the question above.':(dLog.length?'Answer, or add more…':'Describe a room or a project, as messy as you like. Claude turns it into steps.');
  $('#dreset').hidden=!dLog.length}
 $('#dtext').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();dSend()}});

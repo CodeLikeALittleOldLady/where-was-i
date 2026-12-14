@@ -42,6 +42,8 @@ There are three ways in, from most personal to fastest.
 
 I recommend path 1. The finished tool matters less than the habit it taught me: **every task is either small, or it gets broken into smaller tasks.**
 
+There's also an experiment in progress: [prompts/03-replit-mobile.md](prompts/03-replit-mobile.md) rebuilds the idea as a phone app with Replit, to see what another builder makes of it and how far it is from a prompt to TestFlight.
+
 ## What's in this repository
 
 | Folder | What's inside |

@@ -20,6 +20,11 @@ Almost nothing in this tracker was designed up front. Each feature came from a r
 | Finishing a project quietly left steps open inside it | Ask first: Finish it all / Just this one / Cancel |
 | The project list and the daily pick disagreed about order | One shared ranking for both |
 | I never once used the reorder arrows | A decision, still open, about whether to keep them |
+| A double tap on Save created the same thirteen-step project twice | Save that ignores repeat taps and says "Saving…" |
+| The finished list was going to get very long | A Done tab, grouped by the day things were closed |
+| Five tabs didn't fit across a phone | Tighter tabs on phones, and a sideways scroll on the smallest screens |
+| My husband asked about a task he didn't understand | Notes on any item, and his questions waiting in my Inbox until answered |
+| "Show finished" on the project list repeated the Done tab | Show finished only inside a project |
 
 ## Lessons
 

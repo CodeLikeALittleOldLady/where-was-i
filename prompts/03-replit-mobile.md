@@ -55,10 +55,51 @@ These are the moments worth writing down as they happen.
 - **Are Inbox, Later and Done views or copies?** If items get moved between lists instead of filtered, the lens idea was lost in translation.
 - **Prompt to TestFlight: how long?** That's the headline number.
 
-## What this version leaves out
-
-Compared with the artifact: no Describe tab (Claude breaking a description into steps), no notes, no linked tasks, and no daily pick from another agent. Those all depend on Claude being able to reach the data, and here the data lives only on the phone.
-
 ## Notes from the build
 
-_To be filled in as it happens._
+**First run.** Replit built something not too bad from the first prompt. Two things stood out straight away:
+
+- Tasks inside a project didn't expand. You could only step in, not peek inside. (The first prompt never asked for it, so that one's on the prompt.)
+- On iPhone, the tab bar sat on top of the add box.
+
+Comparing the result with the artifact also showed how much the first prompt left out. Much of what makes the artifact pleasant is small behaviour that grew one real moment at a time, and none of it was written down for Replit.
+
+## Follow-up 1: the two fixes
+
+```text
+Two fixes:
+
+1. Expand in place. Any task that has tasks inside it gets a ▸ at the start of its row. Tapping ▸ opens its children indented underneath, without leaving the current screen, and turns into ▾. This works at every depth, so a child can be opened too. Remember which ones are open between launches. Tapping the title itself still steps inside, as now.
+
+2. On iPhone the bottom tab bar covers the add box. The add box must always sit fully visible above the tab bar, respect the bottom safe area, and move up above the keyboard while typing.
+```
+
+## Follow-up 2: what the artifact does that the first prompt left out
+
+Send this once the fixes work.
+
+```text
+Add these, keeping everything else as it is:
+
+1. Reopen where I left off. On launch, open inside the task I was last looking at, not the project list. That's the whole idea behind the name.
+
+2. Inside a task, show:
+   - a breadcrumb back to the top, which scrolls so the current task is always visible
+   - one line saying how many blockers are left ("2 blockers to clear before this is done", or "Nothing blocking. You can finish this.")
+   - two separate buttons: "← Back to <parent>" (only navigates) and "Mark this done ✓" (only finishes, and stays on the screen). On a finished task it reads "Reopen".
+   - a "Show finished (n)" button that lists this task's finished children.
+
+3. Mark this done, when blockers are still open inside: ask "Finish it all", "Just this one", or "Cancel". "Finish it all" finishes the blockers inside too, but leaves ripples open, because ripples can wait.
+
+4. After a quick add, show "Saved in <where>" with an Undo button for about six seconds.
+
+5. A ⋯ button on every row opens an edit panel: rename, blocker or ripple, size, area, due date, a start date ("not before", for things that can't begin yet), who it needs (a person's name, optional), move up or down, and delete. Delete needs a second tap to confirm, and says if it will delete everything inside too.
+
+6. Under each title, a small summary line, only with what applies: "3 inside", "2 blocking", "due today", "due tomorrow", "overdue", "due Dec 18", "starts Dec 19", "needs Sam". Use the person's name from the task.
+
+7. Order projects on Now by: anything waiting on a start date last; then anything due within 2 days (checking every open task inside, earliest date first); then size S, M, unsized, L; then fewest open blockers; then oldest first.
+```
+
+## What's still deliberately out
+
+Describe, notes, linked tasks and the daily pick. They all need Claude to reach the data, which this version keeps on the phone.

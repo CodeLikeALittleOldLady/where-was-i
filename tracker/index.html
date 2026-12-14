@@ -41,6 +41,7 @@ h1{font:400 30px/1.05 "Young Serif",Georgia,serif;margin:0}
     <button data-view="now" aria-pressed="true">Now</button>
     <button data-view="inbox" aria-pressed="false">Inbox<b id="ni" hidden></b></button>
     <button data-view="later" aria-pressed="false">Later<b id="nl" hidden></b></button>
+    <button data-view="done" aria-pressed="false">Done</button>
     <button data-view="describe" aria-pressed="false">Describe</button>
   </nav>
 </div></header>
@@ -79,7 +80,8 @@ main{padding:22px 0 150px}
 .tri{margin-left:4px;flex:none}
 .exp{flex:none;width:34px;height:44px;border:0;background:none;color:var(--pl);font-size:28px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .sub{list-style:none}.nest{border-top:0;margin-left:14px;border-left:2px solid var(--line);padding-left:4px}.nest .nest .nest{margin-left:4px}
-@media(max-width:600px){.mv{display:none}}
+@media(max-width:600px){.mv{display:none}.tabs{gap:2px}.tabs button{padding:10px 8px;min-width:44px}.tabs b{margin-left:4px;padding:0 5px}}
+@media(max-width:360px){.tabs{overflow-x:auto;scrollbar-width:none}.tabs button{padding:10px 5px;font-size:14px}}
 .dl{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 </style>
 <main><div class="wrap" id="main"><p class="empty">Loading your tasks…</p></div><div class="wrap" id="desc" hidden><div class="dchip" id="dchip"></div><div id="dconvo"></div><div id="dprev"></div><div class="dbox"><textarea id="dtext" rows="5" aria-label="Describe what needs doing"></textarea><div class="eb"><button class="pri" id="dsend" data-act="dsend">Send</button><button id="dreset" data-act="dreset" hidden>Start over</button></div></div></div></main>
@@ -166,7 +168,7 @@ function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo;$('#toast').hidd
 
 function row(k,o={}){
   const ch=kids(k.id).filter(c=>c.status!=='done'),bl=ch.filter(c=>c.kind==='blocker').length,d=k.status==='done',meta=[];
-  if(o.ctx){const p=T(k.parent);meta.push(p?'in '+p.title:'project')}
+  if(o.ctx){const p=T(k.parent);let r=p;while(o.ctx==='path'&&r&&r.parent&&T(r.parent))r=T(r.parent);meta.push(p?'in '+p.title+(r&&r!==p?' · '+r.title:''):'project')}
   if(k.linked){const lp=T(k.linked.parent);meta.push('linked to '+k.linked.title+(lp?' in '+lp.title:''))}
   if(ch.length)meta.push(ch.length+' inside'+(bl?' · '+bl+' blocking':''));{const who=new Set();const w=i=>kids(i).forEach(c=>{if(c.status!=='done'){if(c.needs)who.add(c.needs);w(c.id)}});w(k.id);if(who.size)meta.push('needs '+[...who].join(', ')+' inside')}
   if(k.needs&&k.status!=='done')meta.push('needs '+k.needs);if(k.notBefore&&k.status!=='done'&&nbL(k.notBefore))meta.push(nbL(k.notBefore));if(k.due&&k.status!=='done')meta.push(dueL(k.due));if(k.size)meta.push(k.size);if(k.area&&!o.noArea)meta.push(k.area);
@@ -217,10 +219,17 @@ function rLater(items){
   const g=new Map();items.forEach(k=>{const a=k.area||'No area yet';if(!g.has(a))g.set(a,[]);g.get(a).push(k)});
   return '<p class="empty">Every open ripple, from every project. This is your queue for later.</p>'+[...g.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([a,l])=>sec(esc(a),l.length+' waiting',l,{ctx:1,noArea:1})).join('')}
 
+function dayL(ms){const d=new Date(ms),t=new Date(),y=new Date();y.setDate(t.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();if(same(d,t))return 'Today';if(same(d,y))return 'Yesterday';return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(d.getFullYear()!==t.getFullYear()?{year:'numeric'}:{})})}
+function rDone(items){
+  if(!items.length)return '<p class="empty">Nothing finished yet. It will show up here, newest first.</p>';
+  const g=new Map();items.forEach(k=>{const a=k.doneAt?dayL(k.doneAt):'Earlier';if(!g.has(a))g.set(a,[]);g.get(a).push(k)});
+  return '<p class="empty">Everything you have finished, from every project, newest first.</p>'+[...g.entries()].map(([a,l])=>sec(esc(a),l.length+' finished',l,{ctx:'path'})).join('')}
+
 function render(){
   const all=[...tasks.entries()].map(([id,t])=>V(id,t)).filter(k=>!k.linkTo);
   const inbox=all.filter(k=>!k.triaged&&k.status!=='done').sort((a,b)=>(b.created||0)-(a.created||0));
   const later=all.filter(k=>k.kind==='ripple'&&k.status!=='done').sort((a,b)=>(a.order||0)-(b.order||0));
+  const fin=view==='done'?all.filter(k=>k.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)):[];
   const ni=$('#ni'),nl=$('#nl');ni.hidden=!inbox.length;ni.textContent=inbox.length;nl.hidden=!later.length;nl.textContent=later.length;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
   const c=cur(),p=path(c);
@@ -229,8 +238,8 @@ function render(){
   $('#cap').placeholder=c?'Add inside “'+T(c).title+'”':'New project';
   const kt=$('#kt');kt.hidden=!c;kt.textContent=addKind==='blocker'?'Blocker':'Ripple';kt.classList.toggle('b',addKind==='blocker');
   if(db&&!loaded&&!tasks.size){$('#main').innerHTML='<p class="empty">Loading your tasks…</p>';return}
-  const isD=view==='describe';$('#main').hidden=isD;$('#desc').hidden=!isD;document.querySelector('.cap').hidden=isD;if(isD){renderDesc();return}
-  $('#main').innerHTML=view==='inbox'?rInbox(inbox):view==='later'?rLater(later):rNow()}
+  const isD=view==='describe';$('#main').hidden=isD;$('#desc').hidden=!isD;document.querySelector('.cap').hidden=isD||view==='done';if(isD){renderDesc();return}
+  $('#main').innerHTML=view==='inbox'?rInbox(inbox):view==='later'?rLater(later):view==='done'?rDone(fin):rNow()}
 
 function add(){
   const inp=$('#cap'),title=inp.value.trim();if(!title)return;
